@@ -1,8 +1,30 @@
 import express, { type Request, Response, NextFunction } from "express";
+import helmet from "helmet";
+import cors from "cors";
+import morgan from "morgan";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { setupSwagger } from "./swagger";
 
 const app = express();
+
+// Security middleware
+app.use(helmet({
+  contentSecurityPolicy: false, // Disable for development (Vite needs inline scripts)
+}));
+
+// CORS configuration
+app.use(cors({
+  origin: process.env.NODE_ENV === "production" 
+    ? process.env.ALLOWED_ORIGINS?.split(",") 
+    : true,
+  credentials: true,
+}));
+
+// Request logging (only in development)
+if (process.env.NODE_ENV === "development") {
+  app.use(morgan("dev"));
+}
 
 declare module 'http' {
   interface IncomingMessage {
@@ -47,6 +69,9 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Setup Swagger documentation
+  setupSwagger(app);
+
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
